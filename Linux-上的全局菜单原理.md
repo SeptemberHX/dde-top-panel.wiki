@@ -23,3 +23,15 @@ gtk 本身是不支持全局菜单的，需要借助 `GTK_MODULES=appmenu-gtk-mo
 * `_GTK_WINDOW_OBJECT_PATH`
 * `_GTK_MENUBAR_OBJECT_PATH`
 * `_GTK_APP_MENU_OBJECT_PATH`
+
+那么思路就很清楚了，Qt 程序的话，就通过 `com.canonical.AppMenu.Registrar` DBUS 读取程序的全局菜单的 dbus 服务名称和路径，GTK 的话，就通过窗口属性。
+
+## KDE 原理
+
+KDE 为 Qt 和 Gtk 做了统一，最终将程序的 dbus 名称和路径写在了窗口属性 `_KDE_NET_WM_APPMENU_SERVICE_NAME` 以及 `_KDE_NET_WM_APPMENU_OBJECT_PATH`。
+
+首先是Qt，具体代码请参考 [plasma-workspace/appmenu](https://github.com/KDE/plasma-workspace/tree/52fbaf72ab9ef26a2795497eb4ea1b8418ecb11b/appmenu)。它实现了 `com.canonical.AppMenu.Registrar` DBUS 服务，并在窗口注册实现里，将全局菜单的 dbus 服务名称和路径记录在了窗口属性中。序列化的方式是 `dbusmenu`
+
+其次是 Gtk，由于 Gtk 采用的是另外一套序列化工具，所以 KDE 做了一个代理，见 [gmenu-dbusmenu-proxy](https://github.com/KDE/plasma-workspace/tree/52fbaf72ab9ef26a2795497eb4ea1b8418ecb11b/gmenu-dbusmenu-proxy)。这里面做了两件事，一是读取 Gtk 窗口的属性并记录到 `_KDE_NET_WM_APPMENU_SERVICE_NAME` 以及 `_KDE_NET_WM_APPMENU_OBJECT_PATH`；二是将 Gtk 序列化的方式转为了 `dbusmenu` 方式。
+
+最后就是全局菜单的插件了，监控窗口变化事件，DBus 上的菜单更新时间，为每个窗口呈现各自的全局菜单，见 (plasma-active-window-control)[https://github.com/KDE/plasma-active-window-control]
